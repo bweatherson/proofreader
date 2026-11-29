@@ -1,0 +1,10 @@
+{
+ "title": "A Test Book",
+ "author": "Nobody",
+ "book": "../book",
+ "text": {"quarto": "_quarto.yml", "pattern": "text/\\S+\\.qmd"},
+ "volumes": [{"id": "v1", "label": "", "pdf": "scan.pdf", "scan": "scans/test.pdf",
+              "markerPrefix": "tbp", "pdfOffset": 10}],
+ "pagemap": "../pagemap.json",
+ "ledger": "review/applied.json"
+}

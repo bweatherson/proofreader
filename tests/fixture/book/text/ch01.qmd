@@ -1,0 +1,31 @@
+---
+status: proofread
+---
+
+# The First Chapter {#ch-1}
+
+[vii]{#tbpvii .pagenum}
+
+A preface-like page with roman numbering.[^tbpviin1]
+
+[1]{#tbp1 .pagenum} The first page begins here and runs on to a word that is cut by the page[2]{#tbp2 .pagenum} break, and then continues.[^tbp2n1]
+
+- an item
+- [3]{#tbp3 .pagenum} an item whose page begins with the list prefix
+
+| Year | Figure |
+|------|--------|
+| 1913 | 100 |
+| 1914 | 101 |
+| [4]{#tbp4 .pagenum}1915 | 102 |
+
+After the table.[^tbp4n1] A second reference to the same note.[^tbp4n1]
+
+[^tbpviin1]: A note on the roman page.
+
+[^tbp2n1]: A note on page two,
+    with a second line.
+
+[^tbp4n1]: A note on page four.
+
+[^tbp9n1]: A note nobody refers to.

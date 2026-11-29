@@ -1,0 +1,15 @@
+{
+ "title": "A Treatise on Probability",
+ "author": "John Maynard Keynes",
+ "book": "~/Documents/treatise-on-probability",
+ "text": {"quarto": "_quarto.yml", "exclude": ["index.qmd", "subject-index.qmd"]},
+ "_todo": "No scan yet. Put a PDF of the 1921 Macmillan edition at source/scan.pdf, then add \"pdfOffset\": (PDF page of printed p. 1) - 1 to the volume below, and a pagemap file for the roman-numbered preface pages (pgv, pgvi, ...). Until then every page is reported as having no scan.",
+ "volumes": [
+  {"id": "v1", "label": "", "pdf": "source/scan.pdf",
+   "scan": "scans/A Treatise on Probability.pdf", "markerPrefix": "pg"}
+ ],
+ "styles": "styles.css",
+ "scanCrop": "largest-image",
+ "mathjax": {"loader": {"load": ["[tex]/textmacros"]}, "tex": {"packages": {"[+]": ["textmacros"]}}},
+ "ledger": "review/applied.json"
+}

@@ -1,0 +1,8 @@
+project:
+  type: book
+book:
+  title: "A Test Book"
+  chapters:
+    - index.qmd
+    - text/ch01.qmd
+    - text/ch02.qmd

@@ -1,0 +1,17 @@
+# Swift build output, the built app, and the JavaScript build.sh downloads
+app/.build/
+app/build/
+app/vendor/
+.swiftpm/
+
+# Python
+__pycache__/
+*.pyc
+
+# Never commit scans or project folders made for proofreaders
+*.pdf
+*.PDF
+*.proofproject
+reviews/
+
+.DS_Store

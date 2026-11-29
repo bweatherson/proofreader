@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Proofreader</title>
+<style>
+:root {
+  --bg: #f4f3ef; --panel: #fff; --ink: #1f2328; --muted: #69707a; --line: #dedbd4;
+  --ok: #1a7f37; --accent: #2f5d8a;
+  --sans: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --serif: "Iowan Old Style", Palatino, Georgia, serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.5 var(--sans); display: flex; justify-content: center; padding: 56px 24px; }
+main { width: 100%; max-width: 620px; }
+h1 { font-family: var(--serif); font-size: 34px; font-weight: 600; margin: 0 0 4px; }
+.lede { color: var(--muted); margin: 0 0 28px; font-size: 15px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px; margin-bottom: 18px; }
+.who { display: flex; align-items: center; gap: 10px; }
+.who .name { font-weight: 600; }
+.muted { color: var(--muted); }
+button {
+  font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 7px; padding: 6px 12px; cursor: pointer;
+}
+button:hover { border-color: #b9b5ab; }
+button.primary { background: var(--ok); border-color: var(--ok); color: #fff; font-weight: 600; font-size: 15px; padding: 9px 18px; }
+button.link { border: 0; background: none; color: var(--accent); padding: 0; }
+h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 0 0 10px; }
+.recent { list-style: none; margin: 0; padding: 0; }
+.recent li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.recent li:first-child { border-top: 0; }
+.recent .t { flex: 1; min-width: 0; }
+.recent .t b { display: block; }
+.recent .t span { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; }
+.recent li.gone b { color: var(--muted); font-weight: 500; }
+.x { border: 0; background: none; color: var(--muted); font-size: 16px; padding: 0 4px; }
+.help p { margin: 0 0 8px; }
+.help p:last-child { margin: 0; }
+.foot { color: var(--muted); font-size: 12px; text-align: center; margin-top: 26px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Proofreader</h1>
+  <p class="lede">Check a book's text against its page scans, one page at a time.</p>
+
+  <div class="card who">
+    <span class="muted">Your name:</span>
+    <span class="name" id="name">—</span>
+    <button class="link" id="change-name">Change</button>
+  </div>
+
+  <div class="card">
+    <button class="primary" id="open">Open a project…</button>
+    <div id="recent-box" hidden style="margin-top: 18px;">
+      <h2>Recent projects</h2>
+      <ul class="recent" id="recent"></ul>
+    </div>
+  </div>
+
+  <div class="card help">
+    <h2>What's a project?</h2>
+    <p>A project is a folder holding a book's scans, its text, and a file ending in
+      <b>.proofproject</b>. The editor will share the folder with you, usually through
+      Dropbox or Google Drive. Open the <b>.proofproject</b> file, or the folder it's in.</p>
+    <p>Everything you mark or suggest is saved straight away, in the project's
+      <b>reviews</b> folder under your name. There's no Save button.</p>
+  </div>
+  <p class="foot" id="foot"></p>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+async function call(op, args) {
+  return JSON.parse(await window.webkit.messageHandlers.proof.postMessage(Object.assign({ op }, args || {})));
+}
+function render(info) {
+  $("name").textContent = info.name || "not set yet";
+  $("foot").textContent = "Proofreader " + info.version;
+  $("recent-box").hidden = !info.recent.length;
+  $("recent").innerHTML = info.recent.map(r => `
+    <li class="${r.exists ? "" : "gone"}">
+      <div class="t"><b>${esc(r.title)}</b><span title="${esc(r.folder)}">${r.exists ? esc(r.folder) : "Can't find this project. Was it moved?"}</span></div>
+      ${r.exists ? `<button data-open="${esc(r.path)}">Open</button>` : ""}
+      <button class="x" data-forget="${esc(r.path)}" title="Remove from this list">×</button>
+    </li>`).join("");
+}
+$("open").onclick = () => call("openPanel");
+$("change-name").onclick = () => call("changeName");
+$("recent").addEventListener("click", async e => {
+  const o = e.target.closest("[data-open]"), f = e.target.closest("[data-forget]");
+  if (o) call("openRecent", { path: o.dataset.open });
+  if (f) render(await call("forgetRecent", { path: f.dataset.forget }));
+});
+window.addEventListener("focus", async () => render(await call("hello")));
+call("hello").then(render);
+</script>
+</body>
+</html>

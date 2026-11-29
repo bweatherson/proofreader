@@ -1,0 +1,860 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proofreader</title>
+<link rel="stylesheet" href="proof://app/project.css">
+<style>
+:root {
+  --bg: #f4f3ef;
+  --panel: #ffffff;
+  --ink: #1f2328;
+  --muted: #69707a;
+  --line: #dedbd4;
+  --accent: #2f5d8a;
+  --ok: #1a7f37;   --ok-bg: #d8f5df;
+  --sug: #8a5a00;  --sug-bg: #fdf0c2;
+  --chg: #0b5cad;  --chg-bg: #dcecfb;
+  --un: #c9ccd1;   --un-bg: #eef0f2;
+  --oth: #3f6e4c;  --oth-bg: #eef6f0;
+  --del: #b42318;  --del-bg: #fde3e0;
+  --add: #1a7f37;  --add-bg: #d8f5df;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 14px;
+  display: grid; grid-template-rows: auto 1fr auto; overflow: hidden;
+}
+button {
+  font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 6px; padding: 5px 10px; cursor: pointer; white-space: nowrap;
+}
+button:hover { border-color: #b9b5ab; }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--ok); border-color: var(--ok); color: #fff; font-weight: 600; }
+button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+kbd {
+  font-family: var(--sans); font-size: 11px; color: var(--muted); border: 1px solid var(--line);
+  border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--panel);
+}
+button kbd { margin-left: 6px; }
+button.primary kbd { color: #fff; border-color: rgba(255,255,255,.5); background: transparent; }
+
+/* ---- header ---- */
+header {
+  display: flex; align-items: center; gap: 14px; padding: 8px 14px;
+  background: var(--panel); border-bottom: 1px solid var(--line); min-width: 0;
+}
+.brand { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; max-width: 220px; }
+.brand b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand small { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.warn-badge { font-size: 12px; color: var(--sug); background: var(--sug-bg); border-radius: 999px; padding: 2px 9px; cursor: pointer; white-space: nowrap; }
+.where { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; overflow: hidden; }
+.where .pg { font-weight: 700; font-size: 16px; white-space: nowrap; }
+.where .ch { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav { display: flex; gap: 6px; align-items: center; }
+.nav input {
+  width: 92px; font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px;
+}
+.progress { display: flex; flex-direction: column; gap: 3px; min-width: 190px; }
+.progress .bar { height: 6px; border-radius: 3px; background: var(--un-bg); overflow: hidden; display: flex; }
+.progress .bar span { display: block; height: 100%; }
+.progress .txt { font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+/* ---- split ---- */
+main { display: grid; grid-template-columns: var(--left, 1fr) 7px 1fr; min-height: 0; }
+.pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.toolbar {
+  display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--line);
+  background: var(--panel); min-height: 41px;
+}
+.toolbar .label { font-weight: 600; margin-right: 4px; }
+.toolbar .meta { color: var(--muted); font-size: 12px; margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.toolbar .meta a { color: var(--muted); }
+#divider { background: var(--line); cursor: col-resize; }
+#divider:hover, #divider.drag { background: #b9b5ab; }
+
+#scan-wrap { flex: 1; overflow: auto; background: #e6e4de; min-height: 0; }
+#scan { display: block; margin: 0 auto; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.15); cursor: zoom-in; }
+#scan-wrap.mode-width #scan { width: 100%; height: auto; }
+#scan-wrap.mode-zoom #scan { cursor: zoom-out; max-width: none; }
+#scan-wrap.loading #scan { opacity: .35; }
+
+#text-wrap { flex: 1; overflow: auto; background: var(--panel); min-height: 0; }
+.page-text {
+  font-family: var(--serif); font-size: 17px; line-height: 1.55; max-width: 40em;
+  margin: 0 auto; padding: 22px 34px 60px;
+}
+.page-text h1 { font-size: 1.45em; line-height: 1.25; margin: .2em 0 .8em; }
+.page-text h2 { font-size: 1.15em; margin: 1.3em 0 .6em; }
+.page-text h3 { font-size: 1.05em; margin: 1.2em 0 .5em; }
+.page-text p { margin: 0 0 .75em; }
+.page-text blockquote { margin: 0 0 .9em 1.2em; font-size: .95em; }
+.page-text table { border-collapse: collapse; font-size: .82em; margin: 1em 0; font-family: var(--serif); }
+.page-text th, .page-text td { border-bottom: 1px solid var(--line); padding: 3px 8px; vertical-align: top; }
+.page-text th { border-bottom: 1.5px solid #999; }
+.page-text section.footnotes { font-size: .85em; margin-top: 1.6em; color: #333; }
+.page-text section.footnotes hr { border: 0; border-top: 1px solid var(--line); width: 30%; margin: 0 0 .6em; }
+.page-text a { color: var(--accent); }
+.page-text pre.mermaid { background: transparent; text-align: center; }
+.page-text .pagenum { font-size: .8em; color: #fff; background: #8a8a8a; border-radius: 3px; padding: 0 4px; vertical-align: 1px; }
+.page-text .pagenum::before, .page-text .pagenum::after { content: ""; }
+.render-error { color: var(--del); white-space: pre-wrap; font-size: 12px; }
+.context {
+  border: 1px dashed #b9b5ab; border-radius: 6px; padding: 8px 12px; margin: 1em 0; opacity: .6;
+}
+.context .why { font-family: var(--sans); font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+#source-view {
+  margin: 0; padding: 18px 22px; font-family: var(--mono); font-size: 12.5px; line-height: 1.5;
+  white-space: pre-wrap; word-break: break-word;
+}
+
+/* suggestions already made on this page */
+.sugs { font-family: var(--sans); font-size: 13px; margin: 0 0 18px; }
+.sug {
+  background: var(--sug-bg); border-left: 3px solid var(--sug); border-radius: 4px;
+  padding: 8px 10px; margin-bottom: 8px;
+}
+.sug .head { display: flex; gap: 8px; align-items: baseline; color: var(--sug); font-weight: 600; font-size: 12px; }
+.sug .head button { margin-left: auto; font-size: 12px; padding: 1px 8px; }
+.sug .comment { margin-top: 4px; white-space: pre-wrap; }
+.sug.other { background: #eef1f5; border-left-color: #6b7a8f; }
+.sug.other .head { color: #4b5a6e; }
+.sug .diff { margin-top: 6px; font-family: var(--mono); font-size: 12px; white-space: pre-wrap; word-break: break-word; background: rgba(255,255,255,.6); padding: 6px; border-radius: 4px; }
+.diff del { background: var(--del-bg); color: var(--del); text-decoration: line-through; }
+.diff ins { background: var(--add-bg); color: var(--add); text-decoration: none; }
+
+/* editing a suggestion */
+#edit-view { display: none; flex: 1; flex-direction: column; gap: 8px; padding: 12px 14px; background: var(--panel); min-height: 0; overflow: auto; }
+body.editing #edit-view { display: flex; }
+body.editing #text-wrap, body.editing #text-tabs { display: none; }
+#edit-view label { font-weight: 600; font-size: 12px; color: var(--muted); }
+#edit-view textarea {
+  width: 100%; font-family: var(--mono); font-size: 12.5px; line-height: 1.5; padding: 8px;
+  border: 1px solid var(--line); border-radius: 6px; resize: vertical;
+}
+#ed-comment { font-family: var(--sans) !important; font-size: 14px !important; min-height: 60px; }
+#ed-source { flex: 1; min-height: 220px; }
+#ed-notes { min-height: 70px; }
+#ed-preview { flex: 1; border: 1px solid var(--line); border-radius: 6px; overflow: auto; min-height: 220px; }
+#ed-preview .page-text { padding: 14px 20px; }
+.ed-row { display: flex; gap: 8px; align-items: center; }
+.ed-row .hint { color: var(--muted); font-size: 12px; margin-left: auto; }
+
+/* ---- footer ---- */
+footer {
+  display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: var(--panel);
+  border-top: 1px solid var(--line); min-width: 0;
+}
+.pill { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+.st-unchecked { background: var(--un-bg); color: var(--muted); }
+.st-correct { background: var(--ok-bg); color: var(--ok); }
+.st-changed { background: var(--chg-bg); color: var(--chg); }
+.st-suggested { background: var(--sug-bg); color: var(--sug); }
+.st-others { background: var(--oth-bg); color: var(--oth); }
+footer .also { color: var(--oth); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+footer .keys { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- overview ---- */
+#overview {
+  position: fixed; inset: 0; background: rgba(31,35,40,.35); display: none; z-index: 20;
+  padding: 28px; overflow: auto;
+}
+#overview.open { display: block; }
+.ov-box { background: var(--panel); border-radius: 10px; max-width: 1100px; margin: 0 auto; padding: 18px 22px 24px; box-shadow: 0 8px 30px rgba(0,0,0,.2); }
+.ov-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.ov-head .title { font-weight: 700; font-size: 16px; margin-right: 8px; }
+.ov-head .close { margin-left: auto; }
+.legend { display: flex; gap: 12px; color: var(--muted); font-size: 12px; flex-wrap: wrap; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; background: var(--c); }
+.ov-vol { font-weight: 700; margin: 16px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.ov-ch { margin: 8px 0 2px; font-size: 13px; }
+.ov-ch .n { color: var(--muted); font-size: 12px; margin-left: 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 3px; }
+.chip {
+  font-size: 11px; min-width: 32px; padding: 3px 4px; text-align: center; border-radius: 3px;
+  border: 1px solid transparent; cursor: pointer; font-variant-numeric: tabular-nums;
+}
+.chip.st-unchecked { background: var(--un-bg); color: #5b6168; }
+.chip.st-others { border: 1px dashed #8fb79a; }
+.warnings { background: var(--sug-bg); border-radius: 6px; padding: 8px 12px; margin: 8px 0 4px; font-size: 12.5px; }
+.warnings b { color: var(--sug); }
+.warnings ul { margin: 4px 0 0; padding-left: 18px; }
+#guide { position: fixed; inset: 0; background: rgba(31,35,40,.35); display: none; z-index: 25; padding: 28px; overflow: auto; }
+#guide.open { display: block; }
+#guide .ov-box { max-width: 820px; }
+.chip.cur { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.chip.dim { opacity: .18; }
+
+#toast {
+  position: fixed; left: 50%; bottom: 64px; transform: translateX(-50%); background: var(--ink); color: #fff;
+  padding: 8px 14px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 30;
+}
+#toast.show { opacity: .95; }
+#toast.err { background: var(--del); }
+
+@media (max-width: 900px) {
+  body { overflow: auto; }
+  main { grid-template-columns: 1fr; grid-template-rows: 60vh 0 auto; }
+  #divider { display: none; }
+  .progress, footer .keys, .brand { display: none; }
+}
+</style>
+<script>
+window.MathJax = {
+  tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] },
+  svg: { fontCache: "global" },
+  startup: { typeset: false },
+};
+</script>
+<script defer src="vendor/tex-svg-full.js"></script>
+<script defer src="vendor/mermaid.min.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><b id="brand-title">Proofreader</b><small id="brand-who"></small></div>
+  <div class="where"><span class="pg" id="where-pg">…</span><span class="ch" id="where-ch"></span></div>
+  <div class="nav">
+    <button id="btn-prev" title="Previous page (←)">◀</button>
+    <input id="jump" placeholder="Go to p." title="Type a page number (19), or a volume and page (ii.402), then Return" aria-label="Go to page">
+    <button id="btn-next" title="Next page (→)">▶</button>
+  </div>
+  <div class="progress" title="Your progress">
+    <div class="bar" id="bar"></div>
+    <div class="txt" id="progress-txt"></div>
+  </div>
+  <span class="warn-badge" id="warn-badge" hidden title="The project has problems the editor should fix"></span>
+  <button id="btn-guide" hidden title="How to proofread this book">Guide</button>
+  <button id="btn-overview" title="All pages (O)">All pages <kbd>O</kbd></button>
+</header>
+
+<main id="split">
+  <section class="pane">
+    <div class="toolbar">
+      <span class="label">Scan</span>
+      <button id="fit-width">Fit width</button>
+      <button id="fit-page">Whole page</button>
+      <span class="meta" id="scan-meta">Click the scan to zoom in</span>
+    </div>
+    <div id="scan-wrap" class="mode-width"><img id="scan" alt="Page scan"></div>
+  </section>
+  <div id="divider" title="Drag to resize"></div>
+  <section class="pane">
+    <div class="toolbar" id="text-tabs">
+      <span class="label">Text</span>
+      <button id="tab-text" class="on">Page</button>
+      <button id="tab-source">Markdown</button>
+      <span class="meta" id="text-meta"></span>
+    </div>
+    <div id="text-wrap">
+      <div class="page-text" id="text-view"></div>
+      <pre id="source-view" hidden></pre>
+    </div>
+    <div id="edit-view">
+      <label for="ed-comment">What needs changing? Describe it, edit the text below, or both.</label>
+      <textarea id="ed-comment" placeholder="e.g. “line 4: ‘tbe’ should be ‘the’”, or “footnote 2 belongs on the next page”"></textarea>
+      <div class="ed-row">
+        <button id="ed-tab-edit" class="on">Edit text</button>
+        <button id="ed-tab-preview">Preview</button>
+        <span class="hint" id="ed-dirty"></span>
+      </div>
+      <textarea id="ed-source" spellcheck="false" aria-label="Page text (Markdown)"></textarea>
+      <label for="ed-notes" id="ed-notes-label">Footnotes on this page</label>
+      <textarea id="ed-notes" spellcheck="false"></textarea>
+      <div id="ed-preview" hidden><div class="page-text" id="ed-preview-text"></div></div>
+      <div class="ed-row">
+        <button class="primary" id="ed-save">Save suggestion</button>
+        <button id="ed-cancel">Cancel</button>
+        <span class="hint">⌘↵ save · Esc cancel</span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span class="pill st-unchecked" id="pill">Not checked</span>
+  <button class="primary" id="btn-correct" title="Mark this page correct and go to the next">Correct, next page <kbd>C</kbd></button>
+  <button id="btn-suggest">Suggest a change <kbd>S</kbd></button>
+  <button id="btn-unmark" hidden>Unmark <kbd>U</kbd></button>
+  <button id="btn-next-unchecked">Next unchecked <kbd>N</kbd></button>
+  <span class="also" id="also"></span>
+  <span class="keys">← → turn pages · click scan to zoom</span>
+</footer>
+
+<div id="overview" role="dialog" aria-label="All pages">
+  <div class="ov-box">
+    <div class="ov-head">
+      <span class="title">All pages</span>
+      <button data-filter="all" class="on">All</button>
+      <button data-filter="unchecked">Not checked by you</button>
+      <button data-filter="suggested">Suggestions</button>
+      <button data-filter="changed">Changed since checked</button>
+      <button class="close" id="ov-close">Close <kbd>Esc</kbd></button>
+    </div>
+    <div class="legend">
+      <span style="--c: var(--un-bg)">Not checked</span>
+      <span style="--c: var(--ok-bg)">Checked by you</span>
+      <span style="--c: var(--oth-bg)">Checked by someone else</span>
+      <span style="--c: var(--sug-bg)">Suggestion open</span>
+      <span style="--c: var(--chg-bg)">Changed since you checked it</span>
+    </div>
+    <div id="ov-warnings"></div>
+    <div id="ov-body"></div>
+  </div>
+</div>
+<div id="guide" role="dialog" aria-label="Proofreading guide">
+  <div class="ov-box">
+    <div class="ov-head"><span class="title">Proofreading guide</span><button class="close" id="guide-close">Close <kbd>Esc</kbd></button></div>
+    <div class="page-text" id="guide-text"></div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const STATUS_TEXT = {
+  unchecked: "Not checked", correct: "Checked: correct",
+  changed: "Text changed since you checked it", suggested: "Suggestion open",
+  others: "Checked by someone else",
+};
+
+let PROJECT = null, PAGES = [], BYKEY = {}, VOLS = {};
+let STATE = { pages: {}, suggestions: [] }, OTHERS = [];
+let cur = null, editing = false, filter = "all", scanMode = "width";
+const pageCache = new Map();
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("proof." + k); return v === null ? d : v; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("proof." + k, v); } catch {} },
+};
+
+/* requests to the app; each resolves to the app's reply */
+async function call(op, args) {
+  const r = await window.webkit.messageHandlers.proof.postMessage(Object.assign({ op }, args || {}));
+  return JSON.parse(r);
+}
+
+function toast(msg, err) {
+  const t = $("toast");
+  t.textContent = msg; t.className = "show" + (err ? " err" : "");
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.className = "", 2400);
+}
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const multiVol = () => PROJECT && PROJECT.volumes.length > 1;
+const pageLabel = p => (multiVol() ? `${VOLS[p.volume] || p.volume} · ` : "") + `p. ${p.label}`;
+const scanURL = (key, full) => PROJECT.scanBase + encodeURIComponent(key) + ".png" + (full ? "?full=1" : "");
+
+function setStates(r) { STATE = r.state; OTHERS = r.others || []; }
+function openSugs(key) { return (STATE.suggestions || []).filter(s => s.key === key && s.status === "open"); }
+function otherSugs(key) {
+  const out = [];
+  for (const o of OTHERS) for (const s of o.suggestions || []) if (s.key === key && s.status === "open") out.push({ who: o.reviewer, s });
+  return out;
+}
+function othersChecked(p) {
+  return OTHERS.filter(o => { const m = (o.pages || {})[p.key]; return m && m.status === "correct" && m.hash === p.hash; })
+    .map(o => o.reviewer);
+}
+/* your own status for the page */
+function statusOf(p) {
+  if (openSugs(p.key).length) return "suggested";
+  const m = STATE.pages[p.key];
+  if (m && m.status === "correct") return m.hash === p.hash ? "correct" : "changed";
+  return "unchecked";
+}
+/* what the overview shows: everyone's suggestions, and others' checks */
+function viewStatus(p) {
+  const st = statusOf(p);
+  if (st === "suggested" || otherSugs(p.key).length) return "suggested";
+  if (st !== "unchecked") return st;
+  return othersChecked(p).length ? "others" : "unchecked";
+}
+
+/* ---------------- progress & status ---------------- */
+function counts() {
+  const c = { unchecked: 0, correct: 0, changed: 0, suggested: 0, others: 0 };
+  for (const p of PAGES) {
+    const st = statusOf(p);
+    c[st]++;
+    if (st === "unchecked" && othersChecked(p).length) c.others++;
+  }
+  return c;
+}
+function updateProgress() {
+  const c = counts(), n = PAGES.length || 1;
+  const seg = (k, v) => `<span style="width:${100 * c[k] / n}%;background:var(${v})"></span>`;
+  $("bar").innerHTML = seg("correct", "--ok") + seg("suggested", "--sug") + seg("changed", "--chg");
+  let t = `You've checked ${c.correct} of ${PAGES.length}`;
+  if (c.suggested) t += ` · ${c.suggested} with suggestions`;
+  if (c.changed) t += ` · ${c.changed} to recheck`;
+  $("progress-txt").textContent = t;
+}
+function updateStatus() {
+  if (!cur) return;
+  const p = BYKEY[cur.key];
+  const st = statusOf(p);
+  const pill = $("pill");
+  pill.className = "pill st-" + st;
+  pill.textContent = STATUS_TEXT[st];
+  const who = othersChecked(p);
+  $("also").textContent = who.length ? (st === "correct" ? "Also checked by " : "Checked by ") + who.join(", ") : "";
+  $("btn-unmark").hidden = !STATE.pages[cur.key];
+  $("btn-correct").firstChild.textContent = st === "changed" ? "Still correct, next page " : "Correct, next page ";
+  renderSugs();
+  updateProgress();
+  if ($("overview").classList.contains("open")) renderOverview();
+}
+
+/* ---------------- loading a page ---------------- */
+async function fetchPage(key) {
+  if (!pageCache.has(key)) pageCache.set(key, call("page", { key }));
+  try { return await pageCache.get(key); } catch (e) { pageCache.delete(key); throw e; }
+}
+
+async function loadProject() {
+  const r = await call("project");
+  PROJECT = r;
+  PAGES = r.pages;
+  BYKEY = Object.fromEntries(PAGES.map(p => [p.key, p]));
+  VOLS = Object.fromEntries(r.volumes.map(v => [v.id, v.label]));
+  setStates(r);
+  $("brand-title").textContent = r.title;
+  $("brand-title").title = r.title + (r.author ? " — " + r.author : "");
+  $("brand-who").textContent = "Checking as " + r.reviewer;
+  $("btn-guide").hidden = !r.hasGuide;
+  const w = $("warn-badge");
+  w.hidden = !r.warnings.length;
+  w.textContent = `⚠ ${r.warnings.length} problem${r.warnings.length === 1 ? "" : "s"}`;
+}
+
+async function show(key) {
+  if (!BYKEY[key]) { toast("No such page: " + key, true); return; }
+  if (editing && !confirmLeaveEdit()) { location.hash = "#" + cur.key; return; }
+  stopEditing();
+  pageCache.delete(key);           // always get the current text of the page shown
+  let p;
+  try {
+    const [page, states] = await Promise.all([fetchPage(key), call("states")]);
+    p = page; setStates(states);
+  } catch (e) { toast(e.message, true); return; }
+  if (p.version !== PROJECT.version) {  // the text files changed: reload the page list
+    try { await loadProject(); } catch (e) { toast(e.message, true); }
+  }
+  cur = p;
+  if (BYKEY[key]) BYKEY[key].hash = p.hash;
+  $("where-pg").textContent = pageLabel(p);
+  $("where-ch").textContent = p.chapter;
+  document.title = `${pageLabel(p)} · ${PROJECT.title}`;
+  $("btn-prev").disabled = !p.prev;
+  $("btn-next").disabled = !p.next;
+  $("text-meta").textContent = p.file;
+  $("scan-meta").textContent = (p.pdfPage ? `PDF page ${p.pdfPage} · ` : "") + "click to zoom";
+  if (scanMode === "zoom") scanMode = store.get("scanMode", "width");
+  $("scan-wrap").scrollTop = $("scan-wrap").scrollLeft = 0;
+  setScan();
+  renderText();
+  updateStatus();
+  store.set("last." + PROJECT.title, key);
+  // warm up the next page
+  if (p.next) {
+    new Image().src = scanURL(p.next);
+    fetchPage(p.next).catch(() => {});
+  }
+}
+
+function go(key) { if (key) location.hash = "#" + encodeURIComponent(key); }
+function keyFromHash() {
+  const k = decodeURIComponent(location.hash.slice(1));
+  return BYKEY[k] ? k : null;
+}
+
+/* ---------------- scan ---------------- */
+function setScan() {
+  if (!cur) return;
+  const img = $("scan"), wrap = $("scan-wrap");
+  const src = scanURL(cur.key, scanMode === "zoom");
+  if (img.getAttribute("src") !== src) {
+    wrap.classList.add("loading");
+    img.onload = () => { wrap.classList.remove("loading"); layoutScan(); };
+    img.onerror = () => { wrap.classList.remove("loading"); toast("Couldn't show the scan of this page", true); };
+    img.src = src;
+  }
+  layoutScan();
+}
+function layoutScan() {
+  const img = $("scan"), wrap = $("scan-wrap");
+  wrap.className = "mode-" + scanMode + (wrap.classList.contains("loading") ? " loading" : "");
+  img.style.width = img.style.height = "";
+  if (scanMode === "page") { img.style.height = (wrap.clientHeight - 16) + "px"; img.style.width = "auto"; img.style.marginTop = "8px"; }
+  else img.style.marginTop = "0";
+  if (scanMode === "zoom") img.style.width = Math.round(wrap.clientWidth * 2.4) + "px";
+  $("fit-width").classList.toggle("on", scanMode === "width");
+  $("fit-page").classList.toggle("on", scanMode === "page");
+}
+function setScanMode(m) { scanMode = m; if (m !== "zoom") store.set("scanMode", m); setScan(); }
+$("fit-width").onclick = () => setScanMode("width");
+$("fit-page").onclick = () => setScanMode("page");
+$("scan").addEventListener("click", e => {
+  const img = $("scan"), wrap = $("scan-wrap");
+  if (scanMode === "zoom") { setScanMode(store.get("scanMode", "width")); return; }
+  const fx = e.offsetX / img.clientWidth, fy = e.offsetY / img.clientHeight;
+  scanMode = "zoom"; setScan();
+  requestAnimationFrame(() => {
+    wrap.scrollLeft = fx * img.clientWidth - wrap.clientWidth / 2;
+    wrap.scrollTop = fy * img.clientHeight - wrap.clientHeight / 2;
+  });
+});
+window.addEventListener("resize", layoutScan);
+
+/* ---------------- text ---------------- */
+function contextBlock(ctx) {
+  const where = ctx.pos === "before" ? "runs on from" : "runs on to";
+  const why = `This table ${where} p. ${esc(ctx.owner_label)}. It is shown here for reference; check and edit it on p. ${esc(ctx.owner_label)}.`;
+  return `<div class="context"><div class="why">${why}</div>${ctx.html}</div>`;
+}
+function renderText() {
+  const tv = $("text-view");
+  if (window.MathJax && MathJax.typesetClear) MathJax.typesetClear([tv]);
+  let h = `<div class="sugs" id="sugs"></div>`;
+  if (cur.context && cur.context.pos === "before") h += contextBlock(cur.context);
+  h += cur.html;
+  if (cur.context && cur.context.pos === "after") h += contextBlock(cur.context);
+  tv.innerHTML = h;
+  $("source-view").textContent = cur.source + (cur.notes ? "\n\n" + cur.notes : "");
+  $("text-wrap").scrollTop = 0;
+  finishRender(tv);
+}
+function finishRender(el) {
+  for (const pre of el.querySelectorAll("pre.mermaid")) {
+    const code = pre.querySelector("code");
+    if (code) pre.textContent = code.textContent;
+  }
+  for (const a of el.querySelectorAll("a[href]")) {
+    const href = a.getAttribute("href");
+    const m = href.match(/#([^#]+)$/);
+    if (!href.startsWith("#") && m && BYKEY[decodeURIComponent(m[1])]) {
+      const p = BYKEY[decodeURIComponent(m[1])];
+      a.dataset.key = p.key; a.title = "Go to " + pageLabel(p);
+    } else if (/^(https?:|mailto:)/.test(href)) { a.target = "_blank"; }
+  }
+  const typeset = () => window.MathJax && MathJax.typesetPromise && MathJax.typesetPromise([el]).catch(() => {});
+  if (window.MathJax && MathJax.startup && MathJax.startup.promise) MathJax.startup.promise.then(typeset);
+  const nodes = el.querySelectorAll("pre.mermaid");
+  if (nodes.length && window.mermaid) {
+    mermaid.initialize({ startOnLoad: false, theme: "neutral" });
+    mermaid.run({ nodes }).catch(() => {});
+  }
+}
+document.addEventListener("click", e => {
+  const a = e.target.closest(".page-text a[href]");
+  if (!a) return;
+  if (a.dataset.key) { e.preventDefault(); closeGuide(); go(a.dataset.key); return; }
+  const href = a.getAttribute("href");
+  if (href.startsWith("#")) {          // footnote links stay inside the text pane
+    e.preventDefault();
+    const target = a.closest(".page-text").querySelector(`[id="${CSS.escape(href.slice(1))}"]`);
+    if (target) target.scrollIntoView({ block: "center", behavior: "smooth" });
+  } else if (a.target !== "_blank") {
+    e.preventDefault();                // links to other files of the book go nowhere here
+  }
+});
+
+function setTab(which) {
+  $("tab-text").classList.toggle("on", which === "text");
+  $("tab-source").classList.toggle("on", which === "source");
+  $("text-view").hidden = which !== "text";
+  $("source-view").hidden = which !== "source";
+  store.set("tab", which);
+}
+$("tab-text").onclick = () => setTab("text");
+$("tab-source").onclick = () => setTab("source");
+
+/* the suggestions already made on this page */
+function diffSnippet(a, b) {
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  let j = 0;
+  while (j < a.length - i && j < b.length - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+  const pre = a.slice(Math.max(0, i - 60), i), post = a.slice(a.length - j, a.length - j + 60);
+  return `${i > 60 ? "…" : ""}${esc(pre)}<del>${esc(a.slice(i, a.length - j))}</del><ins>${esc(b.slice(i, b.length - j))}</ins>${esc(post)}${j > 60 ? "…" : ""}`;
+}
+function sugBox(s, who) {
+  const when = esc((s.at || "").slice(0, 16).replace("T", " "));
+  let h = who
+    ? `<div class="sug other"><div class="head">${esc(who)}'s suggestion · ${when}</div>`
+    : `<div class="sug"><div class="head">Your suggestion · ${when}<button data-withdraw="${esc(s.id)}">Withdraw</button></div>`;
+  if (s.comment) h += `<div class="comment">${esc(s.comment)}</div>`;
+  if (s.proposed !== undefined) h += `<div class="diff">${diffSnippet(s.original, s.proposed)}</div>`;
+  if (s.proposed_notes !== undefined) h += `<div class="diff">Footnotes: ${diffSnippet(s.original_notes, s.proposed_notes)}</div>`;
+  return h + "</div>";
+}
+function renderSugs() {
+  const box = $("sugs");
+  if (!box || !cur) return;
+  box.innerHTML = openSugs(cur.key).map(s => sugBox(s)).join("") +
+    otherSugs(cur.key).map(o => sugBox(o.s, o.who)).join("");
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-withdraw]");
+  if (!b) return;
+  if (!confirm("Withdraw this suggestion?|Withdraw")) return;
+  try { setStates(await call("withdraw", { id: b.dataset.withdraw })); updateStatus(); toast("Suggestion withdrawn"); }
+  catch (err) { toast(err.message, true); }
+});
+
+/* ---------------- marking ---------------- */
+async function markCorrect() {
+  if (!cur || editing) return;
+  const key = cur.key, next = cur.next;
+  try {
+    setStates(await call("mark", { key, status: "correct" }));
+    updateStatus();
+    if (next) go(next); else toast("Marked correct. That's the last page.");
+  } catch (e) { toast(e.message, true); }
+}
+async function unmark() {
+  if (!cur || !STATE.pages[cur.key]) return;
+  try { setStates(await call("mark", { key: cur.key, status: null })); updateStatus(); toast("Mark removed"); }
+  catch (e) { toast(e.message, true); }
+}
+function nextUnchecked() {
+  const start = cur ? PAGES.findIndex(p => p.key === cur.key) : -1;
+  for (let k = 1; k <= PAGES.length; k++) {
+    const p = PAGES[(start + k) % PAGES.length];
+    if (statusOf(p) === "unchecked" || statusOf(p) === "changed") { go(p.key); return; }
+  }
+  toast("You've checked every page.");
+}
+$("btn-correct").onclick = markCorrect;
+$("btn-unmark").onclick = unmark;
+$("btn-next-unchecked").onclick = nextUnchecked;
+$("btn-prev").onclick = () => cur && go(cur.prev);
+$("btn-next").onclick = () => cur && go(cur.next);
+
+/* ---------------- suggesting ---------------- */
+function startEditing() {
+  if (!cur || editing) return;
+  editing = true;
+  document.body.classList.add("editing");
+  $("ed-comment").value = "";
+  $("ed-source").value = cur.source;
+  $("ed-notes").value = cur.notes;
+  setEdTab("edit");
+  updateDirty();
+  $("ed-comment").focus();
+}
+function stopEditing() {
+  editing = false;
+  document.body.classList.remove("editing");
+}
+function isDirty() {
+  return editing && ($("ed-comment").value.trim() !== "" || $("ed-source").value !== cur.source || $("ed-notes").value !== cur.notes);
+}
+function confirmLeaveEdit() { return !isDirty() || confirm("Discard this unsaved suggestion?|Discard"); }
+function updateDirty() {
+  const changed = $("ed-source").value !== cur.source || $("ed-notes").value !== cur.notes;
+  $("ed-dirty").textContent = changed ? "Text edited" : "Text unchanged";
+}
+function setEdTab(which) {
+  $("ed-tab-edit").classList.toggle("on", which === "edit");
+  $("ed-tab-preview").classList.toggle("on", which === "preview");
+  $("ed-preview").hidden = which !== "preview";
+  $("ed-source").hidden = which !== "edit";
+  $("ed-notes").hidden = $("ed-notes-label").hidden = which !== "edit" || !cur.notes;
+}
+$("ed-tab-edit").onclick = () => setEdTab("edit");
+$("ed-tab-preview").onclick = async () => {
+  setEdTab("preview");
+  const pv = $("ed-preview-text");
+  pv.innerHTML = "<p>Rendering…</p>";
+  try {
+    const r = await call("preview", { key: cur.key, source: $("ed-source").value, notes: $("ed-notes").value });
+    pv.innerHTML = r.html; finishRender(pv);
+  } catch (e) { pv.innerHTML = `<p class="render-error">${esc(e.message)}</p>`; }
+};
+$("ed-source").addEventListener("input", updateDirty);
+$("ed-notes").addEventListener("input", updateDirty);
+async function saveSuggestion() {
+  try {
+    setStates(await call("suggest", {
+      key: cur.key, comment: $("ed-comment").value,
+      source: $("ed-source").value, notes: $("ed-notes").value,
+    }));
+    stopEditing();
+    updateStatus();
+    toast("Suggestion saved");
+  } catch (e) { toast(e.message, true); }
+}
+$("btn-suggest").onclick = startEditing;
+$("ed-save").onclick = saveSuggestion;
+$("ed-cancel").onclick = () => { if (confirmLeaveEdit()) stopEditing(); };
+
+/* ---------------- overview ---------------- */
+function renderOverview() {
+  const w = PROJECT.warnings;
+  $("ov-warnings").innerHTML = w.length
+    ? `<div class="warnings"><b>Problems in this project</b> (for the editor to fix)<ul>${w.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "";
+  let h = "", vol = null, ch = null;
+  const close = () => { if (ch !== null) h += "</div>"; };
+  for (const p of PAGES) {
+    if (p.volume !== vol) {
+      close(); ch = null; vol = p.volume;
+      if (multiVol()) h += `<div class="ov-vol">${esc(VOLS[vol] || vol)}</div>`;
+    }
+    if (p.chapter !== ch) {
+      close();
+      ch = p.chapter;
+      const ps = PAGES.filter(q => q.chapter === ch && q.volume === vol);
+      const done = ps.filter(q => statusOf(q) === "correct").length;
+      h += `<div class="ov-ch">${esc(ch)}<span class="n">${done}/${ps.length}</span></div><div class="chips">`;
+    }
+    const st = viewStatus(p);
+    const match = filter === "all" || (filter === "unchecked" ? statusOf(p) === "unchecked" : filter === "changed" ? statusOf(p) === "changed" : st === filter);
+    const dim = match ? "" : " dim";
+    const isCur = cur && cur.key === p.key ? " cur" : "";
+    const who = othersChecked(p);
+    const tip = `${pageLabel(p)}: ${STATUS_TEXT[statusOf(p)]}` + (who.length ? ` · checked by ${who.join(", ")}` : "");
+    h += `<span class="chip st-${st}${dim}${isCur}" data-go="${esc(p.key)}" title="${esc(tip)}">${esc(p.label)}</span>`;
+  }
+  close();
+  $("ov-body").innerHTML = h;
+}
+async function openOverview() {
+  try { setStates(await call("states")); } catch {}
+  renderOverview();
+  $("overview").classList.add("open");
+  const c = $("ov-body").querySelector(".chip.cur");
+  if (c) c.scrollIntoView({ block: "center" });
+}
+function closeOverview() { $("overview").classList.remove("open"); }
+$("btn-overview").onclick = openOverview;
+$("warn-badge").onclick = openOverview;
+$("ov-close").onclick = closeOverview;
+$("overview").addEventListener("click", e => {
+  if (e.target === $("overview")) return closeOverview();
+  const chip = e.target.closest("[data-go]");
+  if (chip) { closeOverview(); go(chip.dataset.go); }
+  const f = e.target.closest("[data-filter]");
+  if (f) {
+    filter = f.dataset.filter;
+    for (const b of document.querySelectorAll("[data-filter]")) b.classList.toggle("on", b === f);
+    renderOverview();
+  }
+});
+
+/* ---------------- guide ---------------- */
+async function showGuide() {
+  if (!PROJECT || !PROJECT.hasGuide) { toast("This project has no guide."); return; }
+  const g = $("guide-text");
+  g.innerHTML = "<p>Loading…</p>";
+  $("guide").classList.add("open");
+  try { g.innerHTML = (await call("guide")).html; finishRender(g); } catch (e) { g.innerHTML = `<p class="render-error">${esc(e.message)}</p>`; }
+}
+function closeGuide() { $("guide").classList.remove("open"); }
+$("btn-guide").onclick = showGuide;
+$("guide-close").onclick = closeGuide;
+$("guide").addEventListener("click", e => { if (e.target === $("guide")) closeGuide(); });
+
+/* ---------------- jump box ---------------- */
+function romanToInt(s) {
+  const v = { i: 1, v: 5, x: 10, l: 50, c: 100 };
+  let n = 0;
+  for (let k = 0; k < s.length; k++) { const a = v[s[k]], b = v[s[k + 1]] || 0; n += a < b ? -a : a; }
+  return n;
+}
+function findPage(vol, label) { return PAGES.find(p => p.volume === vol && p.label.toLowerCase() === label); }
+function parseJump(txt) {
+  txt = txt.trim().toLowerCase().replace(/^p(age|p)?\.?\s*/, "");
+  if (BYKEY[txt]) return txt;
+  const vols = PROJECT.volumes;
+  const m = txt.match(/^([ivxlc]+|\d+)\s*[.:/ ]\s*([0-9a-z]+)$/);
+  if (m && vols.length > 1) {
+    const v = vols[(/^\d+$/.test(m[1]) ? +m[1] : romanToInt(m[1])) - 1];
+    const p = v && findPage(v.id, m[2]);
+    if (p) return p.key;
+  }
+  const p = findPage(cur ? cur.volume : vols[0].id, txt) || PAGES.find(q => q.label.toLowerCase() === txt);
+  return p ? p.key : null;
+}
+$("jump").addEventListener("keydown", e => {
+  if (e.key === "Escape") { e.target.value = ""; e.target.blur(); return; }
+  if (e.key !== "Enter") return;
+  const key = parseJump(e.target.value);
+  if (key) { go(key); e.target.value = ""; e.target.blur(); }
+  else toast(`There's no page “${e.target.value}”.` + (multiVol() ? " Try 19, or ii.402 for Vol. II p. 402." : ""), true);
+});
+
+/* ---------------- divider ---------------- */
+(function () {
+  const d = $("divider"), main = $("split");
+  const saved = store.get("left", null);
+  if (saved) main.style.setProperty("--left", saved);
+  d.addEventListener("mousedown", e => {
+    e.preventDefault(); d.classList.add("drag");
+    const move = ev => {
+      const r = main.getBoundingClientRect();
+      const x = Math.min(Math.max(ev.clientX - r.left, 240), r.width - 280);
+      main.style.setProperty("--left", x + "px");
+      layoutScan();
+    };
+    const up = () => {
+      d.classList.remove("drag");
+      store.set("left", main.style.getPropertyValue("--left"));
+      removeEventListener("mousemove", move); removeEventListener("mouseup", up);
+    };
+    addEventListener("mousemove", move); addEventListener("mouseup", up);
+  });
+})();
+
+/* ---------------- keyboard ---------------- */
+document.addEventListener("keydown", e => {
+  if (editing) {
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); saveSuggestion(); }
+    else if (e.key === "Escape") { e.preventDefault(); if (confirmLeaveEdit()) stopEditing(); }
+    return;
+  }
+  if (e.target.closest("input, textarea") || e.metaKey || e.ctrlKey || e.altKey) return;
+  if ($("guide").classList.contains("open")) { if (e.key === "Escape") closeGuide(); return; }
+  if ($("overview").classList.contains("open")) { if (e.key === "Escape") closeOverview(); return; }
+  const k = e.key.toLowerCase();
+  if (e.key === "ArrowLeft") { e.preventDefault(); cur && go(cur.prev); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); cur && go(cur.next); }
+  else if (k === "c") markCorrect();
+  else if (k === "s") { e.preventDefault(); startEditing(); }
+  else if (k === "u") unmark();
+  else if (k === "n") nextUnchecked();
+  else if (k === "o") openOverview();
+  else if (k === "g") { e.preventDefault(); $("jump").focus(); }
+});
+
+/* for the app's menus and its unsaved-work check */
+window.proofIsDirty = isDirty;
+window.proofShowGuide = showGuide;
+window.proofFocusJump = () => { closeOverview(); closeGuide(); $("jump").focus(); };
+
+/* ---------------- start ---------------- */
+async function init() {
+  await loadProject();
+  scanMode = store.get("scanMode", "width");
+  setTab(store.get("tab", "text"));
+  window.addEventListener("hashchange", () => { const k = keyFromHash(); if (k && (!cur || k !== cur.key)) show(k); });
+  let key = keyFromHash();
+  if (!key) {
+    const last = store.get("last." + PROJECT.title, null);
+    key = last && BYKEY[last] ? last : (PAGES.find(p => statusOf(p) === "unchecked") || PAGES[0]).key;
+    history.replaceState(null, "", "#" + encodeURIComponent(key));
+  }
+  updateProgress();
+  show(key);
+}
+init().catch(e => toast("Couldn't open the project: " + e.message, true));
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+# The Second Chapter
+
+[5]{#tbp5 .pagenum}
+
+| A | B |
+|---|---|
+| 1 | 2 |
+| [6]{#tbp6 .pagenum}3 | 4 |
+| 5 | 6 |
+| 7 | 8 |
+
+Text on page six, with an equation $E = mc^2$ and a note.[^1]
+
+[7]{#tbp7 .pagenum} Page seven, the last.
+
+[^1]: An unlabelled note, as in a converted Gutenberg book.

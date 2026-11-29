@@ -1,0 +1,58 @@
+{
+ "tbpvii": {
+  "label": "vii",
+  "file": "text/ch01.qmd",
+  "hash": "a3f31a97ac87",
+  "notes": [
+   "tbpviin1"
+  ]
+ },
+ "tbp1": {
+  "label": "1",
+  "file": "text/ch01.qmd",
+  "hash": "75a3c380b22c",
+  "notes": []
+ },
+ "tbp2": {
+  "label": "2",
+  "file": "text/ch01.qmd",
+  "hash": "daf7d69d9d89",
+  "notes": [
+   "tbp2n1"
+  ]
+ },
+ "tbp3": {
+  "label": "3",
+  "file": "text/ch01.qmd",
+  "hash": "941ba82b6dc9",
+  "notes": []
+ },
+ "tbp4": {
+  "label": "4",
+  "file": "text/ch01.qmd",
+  "hash": "9337467f307a",
+  "notes": [
+   "tbp4n1"
+  ]
+ },
+ "tbp5": {
+  "label": "5",
+  "file": "text/ch02.qmd",
+  "hash": "ba2737a2e72f",
+  "notes": []
+ },
+ "tbp6": {
+  "label": "6",
+  "file": "text/ch02.qmd",
+  "hash": "12c3372712cd",
+  "notes": [
+   "1"
+  ]
+ },
+ "tbp7": {
+  "label": "7",
+  "file": "text/ch02.qmd",
+  "hash": "0f0131aedf27",
+  "notes": []
+ }
+}

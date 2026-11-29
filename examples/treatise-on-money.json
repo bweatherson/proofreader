@@ -1,0 +1,17 @@
+{
+ "title": "A Treatise on Money",
+ "author": "John Maynard Keynes",
+ "book": "~/Documents/treatise-on-money",
+ "text": {"quarto": "_quarto.yml", "pattern": "text/\\S+\\.qmd"},
+ "volumes": [
+  {"id": "v1", "label": "Vol. I", "pdf": "source/pdf/v1-uc1.32106012042997.pdf",
+   "scan": "scans/A Treatise on Money, Vol. I.pdf"},
+  {"id": "v2", "label": "Vol. II", "pdf": "source/pdf/v2-uc1.32106012043003.pdf",
+   "scan": "scans/A Treatise on Money, Vol. II.pdf"}
+ ],
+ "pagemap": "treatise-on-money-pagemap.json",
+ "styles": "styles.css",
+ "guide": "review/guide.md",
+ "scanCrop": "largest-image",
+ "ledger": "review/applied.json"
+}
