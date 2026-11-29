@@ -37,6 +37,12 @@ final class Project {
     let guideURL: URL?
     let reviewsDir: URL
     let scanCrop: String
+    /// "quarto" (Markdown with page markers) or "page-files" (one file per printed page).
+    let textFormat: String
+    /// For page files: the folder of ready-made HTML, one `<text path>.html` per page.
+    let renderedDir: URL
+
+    var isPageFiles: Bool { textFormat == "page-files" }
 
     /// `url` may be the project file or a folder containing one.
     init(url: URL) throws {
@@ -85,6 +91,11 @@ final class Project {
         guideURL = resolve(j["guide"] as? String)
         reviewsDir = resolve(j["reviews"] as? String) ?? base.appendingPathComponent("reviews")
         scanCrop = j["scanCrop"] as? String ?? "largest-image"
+        textFormat = j["textFormat"] as? String ?? "quarto"
+        renderedDir = resolve(j["rendered"] as? String) ?? base.appendingPathComponent("rendered")
+        if !["quarto", "page-files"].contains(textFormat) {
+            throw ProofError("The project's text format “\(textFormat)” isn't one this version of Proofreader knows.")
+        }
         if volumes.isEmpty { throw ProofError("The project file lists no volumes.") }
         if textFiles.isEmpty { throw ProofError("The project file lists no text files.") }
     }
@@ -94,6 +105,12 @@ final class Project {
     }
 
     func volume(_ id: String) -> Volume? { volumes.first { $0.id == id } }
+
+    /// For page files: the ready-made HTML of the page in text file `rel`.
+    func renderedURL(_ rel: String) -> URL {
+        let r = rel.hasPrefix("/") ? (rel as NSString).lastPathComponent : rel
+        return renderedDir.appendingPathComponent(r + ".html")
+    }
 
     /// Where a page's scan is: the page map first, then the volumes' offset rules.
     func location(of key: String) -> PageLocation? {

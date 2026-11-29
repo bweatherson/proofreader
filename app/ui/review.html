@@ -104,7 +104,14 @@ main { display: grid; grid-template-columns: var(--left, 1fr) 7px 1fr; min-heigh
 .page-text pre.mermaid { background: transparent; text-align: center; }
 .page-text .pagenum { font-size: .8em; color: #fff; background: #8a8a8a; border-radius: 3px; padding: 0 4px; vertical-align: 1px; }
 .page-text .pagenum::before, .page-text .pagenum::after { content: ""; }
+.page-text .pagenum a { color: inherit; text-decoration: none; }  /* a book's own page-number link */
 .render-error { color: var(--del); white-space: pre-wrap; font-size: 12px; }
+/* page files: the app can't render an edited page, so the preview is the text */
+.render-note { font-family: var(--sans); font-size: 12.5px; color: var(--muted); background: var(--un-bg); border-radius: 4px; padding: 6px 10px; }
+.render-preview { font-family: var(--mono); font-size: 12.5px; line-height: 1.5; white-space: pre; overflow-x: auto; }
+/* page files: layout lines such as "@table … cols=…" must not wrap */
+body.page-files #source-view { white-space: pre; word-break: normal; overflow-x: auto; }
+body.page-files #ed-source { white-space: pre; overflow-x: auto; }
 .context {
   border: 1px dashed #b9b5ab; border-radius: 6px; padding: 8px 12px; margin: 1em 0; opacity: .6;
 }
@@ -348,6 +355,7 @@ function toast(msg, err) {
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const multiVol = () => PROJECT && PROJECT.volumes.length > 1;
+const isPageFiles = () => !!PROJECT && PROJECT.textFormat === "page-files";
 const pageLabel = p => (multiVol() ? `${VOLS[p.volume] || p.volume} · ` : "") + `p. ${p.label}`;
 const scanURL = (key, full) => PROJECT.scanBase + encodeURIComponent(key) + ".png" + (full ? "?full=1" : "");
 
@@ -429,6 +437,13 @@ async function loadProject() {
   $("brand-title").title = r.title + (r.author ? " — " + r.author : "");
   $("brand-who").textContent = "Checking as " + r.reviewer;
   $("btn-guide").hidden = !r.hasGuide;
+  // page files: one file per page in the book's own format, with footnotes inside
+  // the page (no separate notes) and layout lines that mustn't wrap
+  const pageFiles = r.textFormat === "page-files";
+  document.body.classList.toggle("page-files", pageFiles);
+  $("tab-source").textContent = pageFiles ? "Source" : "Markdown";
+  $("ed-source").wrap = pageFiles ? "off" : "soft";
+  $("ed-source").setAttribute("aria-label", pageFiles ? "Page text (source)" : "Page text (Markdown)");
   const w = $("warn-badge");
   w.hidden = !r.warnings.length;
   w.textContent = `⚠ ${r.warnings.length} problem${r.warnings.length === 1 ? "" : "s"}`;
@@ -450,7 +465,7 @@ async function show(key) {
   cur = p;
   if (BYKEY[key]) BYKEY[key].hash = p.hash;
   $("where-pg").textContent = pageLabel(p);
-  $("where-ch").textContent = p.chapter;
+  $("where-ch").textContent = isPageFiles() ? "" : p.chapter;   // page files' groups aren't chapters
   document.title = `${pageLabel(p)} · ${PROJECT.title}`;
   $("btn-prev").disabled = !p.prev;
   $("btn-next").disabled = !p.next;
@@ -667,7 +682,7 @@ function setEdTab(which) {
   $("ed-tab-preview").classList.toggle("on", which === "preview");
   $("ed-preview").hidden = which !== "preview";
   $("ed-source").hidden = which !== "edit";
-  $("ed-notes").hidden = $("ed-notes-label").hidden = which !== "edit" || !cur.notes;
+  $("ed-notes").hidden = $("ed-notes-label").hidden = which !== "edit" || !cur.notes || isPageFiles();
 }
 $("ed-tab-edit").onclick = () => setEdTab("edit");
 $("ed-tab-preview").onclick = async () => {

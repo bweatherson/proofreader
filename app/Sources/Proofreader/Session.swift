@@ -88,7 +88,7 @@ final class Session {
         book.refresh()
         return [
             "title": project.title, "author": project.author, "reviewer": reviewer,
-            "reviewFile": reviewFile.path,
+            "reviewFile": reviewFile.path, "textFormat": project.textFormat,
             "hasGuide": project.guideURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false,
             "volumes": project.volumes.map { ["id": $0.id, "label": $0.label] },
             "version": book.version,
@@ -110,18 +110,36 @@ final class Session {
             ctx = ["html": renderer.html(s.sub(c.start, c.end)), "owner": owner.key,
                    "owner_label": owner.label, "pos": c.pos]
         }
+        let html = project.isPageFiles
+            ? renderedPage(p, source: source)
+            : renderer.html(book.renderMarkdown(p, s, source: source, notes: notes))
         return [
             "key": p.key, "label": p.label, "volume": p.volume, "file": p.file, "chapter": p.chapter,
             "hash": p.hash, "pdfPage": project.location(of: key)?.pdfPage ?? NSNull(),
             "source": source, "notes": notes,
-            "html": renderer.html(book.renderMarkdown(p, s, source: source, notes: notes)),
+            "html": html,
             "context": ctx, "prev": p.prev ?? NSNull(), "next": p.next ?? NSNull(),
             "version": book.version,
         ]
     }
 
+    /// For page files: the page's ready-made HTML, written by the book's own
+    /// renderer when the project folder was made. The app can't render page
+    /// files itself, so a missing page is shown as plain text.
+    private func renderedPage(_ p: Page, source: String) -> String {
+        if let html = try? String(contentsOf: project.renderedURL(p.file), encoding: .utf8) { return html }
+        return "<p class=\"render-note\">This page hasn't been rendered, so it's shown as text. "
+            + "The editor can render it by refreshing the project folder.</p>"
+            + "<pre class=\"render-preview\">\(escapeHTML(source))</pre>"
+    }
+
     func preview(_ key: String, source: String, notes: String) throws -> [String: Any] {
         guard let p = book.byKey[key], let s = book.texts[p.file] else { throw ProofError("There's no page \(key).") }
+        if project.isPageFiles {
+            // the book's renderer is a Python program the app doesn't carry
+            return ["html": "<p class=\"render-note\">Shown as text. The page will be rendered after the editor applies the change.</p>"
+                + "<pre class=\"render-preview\">\(escapeHTML(source))</pre>"]
+        }
         return ["html": renderer.html(book.renderMarkdown(p, s, source: source, notes: notes.trimmingNewlines()))]
     }
 

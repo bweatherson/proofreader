@@ -37,7 +37,7 @@ final class Page {
     let label: String     // the printed page number, e.g. 19
     let volume: String
     let file: String
-    let chapter: String
+    var chapter: String
     let start: Int
     let end: Int
     var notes: [(Int, Int)] = []
@@ -132,6 +132,20 @@ private func chapterLabel(_ rel: String, _ s: NSString, _ a: Int, _ b: Int) -> S
     return title
 }
 
+// Page files (docs/formats.md, "Page files"): each file is one page. Its key is
+// the file name without its extension; its label is the `page:` line of the
+// header, the part before the first "\n---\n".
+private let PAGE_LINE = rx(#"^page:[ \t]*(\S+)[ \t]*$"#, [.anchorsMatchLines])
+
+func pageFileLabel(_ s: NSString) -> String? {
+    let sep = s.range(of: "\n---\n")
+    guard sep.location != NSNotFound else { return nil }
+    let head = s.substring(to: sep.location)
+    let nh = head as NSString
+    guard let m = PAGE_LINE.firstMatch(in: head, range: NSRange(location: 0, length: nh.length)) else { return nil }
+    return nh.substring(with: m.range(at: 1))
+}
+
 func fingerprint(_ source: String, _ notes: String) -> String {
     let d = Insecure.SHA1.hash(data: Data((source + "\n\0\n" + notes).utf8))
     return String(d.map { String(format: "%02x", $0) }.joined().prefix(12))
@@ -175,6 +189,15 @@ final class Book {
             if str.contains("\r") { str = str.replacingOccurrences(of: "\r\n", with: "\n") }
             let s = str as NSString
             texts[rel] = s
+            if project.isPageFiles {
+                // the whole file is the page, with no notes and no context
+                let key = ((rel as NSString).lastPathComponent as NSString).deletingPathExtension
+                let label = pageFileLabel(s)
+                if label == nil { warnings.append("\(rel): no 'page:' line in the header.") }
+                pages.append(Page(key: key, label: label ?? key, volume: project.volumeId(of: key),
+                                  file: rel, chapter: "", start: 0, end: s.length))
+                continue
+            }
             let whole = s.length
             let bStart = bodyStart(s)
             let firstDef = DEF.firstMatch(in: str, options: [.withoutAnchoringBounds],
@@ -242,6 +265,15 @@ final class Book {
                 home?.notes.append((a, b))
             }
             pages.append(contentsOf: filePages)
+        }
+
+        if project.isPageFiles {
+            // page files have no chapters; group them in twenties for the overview
+            for i in stride(from: 0, to: pages.count, by: 20) {
+                let group = pages[i..<min(i + 20, pages.count)]
+                let label = "pp. \(group.first!.label)–\(group.last!.label)"
+                for p in group { p.chapter = label }
+            }
         }
 
         var byKey: [String: Page] = [:]
