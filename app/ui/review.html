@@ -841,11 +841,11 @@ document.addEventListener("keydown", e => {
   const k = e.key.toLowerCase();
   if (e.key === "ArrowLeft") { e.preventDefault(); cur && go(cur.prev); }
   else if (e.key === "ArrowRight") { e.preventDefault(); cur && go(cur.next); }
-  else if (k === "c") markCorrect();
+  else if (k === "c") { e.preventDefault(); markCorrect(); }
   else if (k === "s") { e.preventDefault(); startEditing(); }
-  else if (k === "u") unmark();
-  else if (k === "n") nextUnchecked();
-  else if (k === "o") openOverview();
+  else if (k === "u") { e.preventDefault(); unmark(); }
+  else if (k === "n") { e.preventDefault(); nextUnchecked(); }
+  else if (k === "o") { e.preventDefault(); openOverview(); }
   else if (k === "g") { e.preventDefault(); $("jump").focus(); }
 });
 
