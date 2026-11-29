@@ -1,0 +1,20 @@
+{
+ "p0vii": {
+  "label": "vii",
+  "file": "pages/p0vii.txt",
+  "hash": "54eea75f0929",
+  "notes": []
+ },
+ "p001": {
+  "label": "1",
+  "file": "pages/p001.txt",
+  "hash": "92763844ef13",
+  "notes": []
+ },
+ "p002": {
+  "label": "2",
+  "file": "pages/p002.txt",
+  "hash": "07d0ee46c409",
+  "notes": []
+ }
+}

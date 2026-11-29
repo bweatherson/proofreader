@@ -1,0 +1,13 @@
+{
+ "title": "The Foundations of Mathematics",
+ "author": "F. P. Ramsey",
+ "book": "~/Documents/foundations-of-mathematics",
+ "textFormat": "page-files",
+ "text": {"glob": "edition/pages/p*.txt", "sort": "page-label"},
+ "renderer": "edition/tools/build.py",
+ "volumes": [{"id": "v1", "label": "", "pdf": "source/2015.221553.The-Foundations.pdf",
+              "scan": "scans/The Foundations of Mathematics.pdf"}],
+ "guide": "edition/CONTRIBUTING.md",
+ "scanCrop": "largest-image",
+ "ledger": "edition/applied.json"
+}

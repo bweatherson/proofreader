@@ -273,6 +273,27 @@ def marker_check(rel, before, after):
     return f"{rel}: the change {'; '.join(bits)}"
 
 
+def page_file_check(rel, before, after, renderer=None):
+    """Problems a change to a page file would cause: a changed header (the page
+    and scan lines), or, if the book has a renderer, a file it cannot read."""
+    head = lambda t: t.split("\n---\n", 1)[0] if "\n---\n" in t else None
+    if head(after) is None:
+        return f"{rel}: the change removes the '---' line after the header"
+    if head(before) != head(after):
+        return f"{rel}: the change alters the header (page and scan lines)"
+    if renderer is not None:
+        import tempfile
+        with tempfile.NamedTemporaryFile("w", suffix=".txt", encoding="utf-8", delete=False) as f:
+            f.write(after)
+        try:
+            renderer.read_page(f.name)
+        except Exception as e:
+            return f"{rel}: the book's renderer rejects the changed page: {e}"
+        finally:
+            os.unlink(f.name)
+    return None
+
+
 def word_diff(a, b, context=8):
     """A compact inline diff: [-old-]{+new+}, with a few words either side."""
     tok = lambda t: re.findall(r"\s+|\w+|[^\w\s]", t)
@@ -301,7 +322,7 @@ def word_diff(a, b, context=8):
 
 def gather(c, project):
     files = PP.text_files(c)
-    book = P.Book(c["_root"], files)
+    book = P.Book(c["_root"], files, PP.text_format(c))
     items = []
     for rev in load_reviews(project):
         for sug in rev["suggestions"]:
@@ -385,6 +406,8 @@ def cmd_apply(c, a, book, items, ledger):
     if not todo:
         print("Nothing to apply.")
         return
+    fmt = PP.text_format(c)
+    renderer = PP.load_renderer(c) if fmt == "page-files" else None
     todo.sort(key=lambda it: (book.by_key[it.key].index if it.key in book.by_key else 0))
     files = list(book.files)
     texts = dict(book.texts)
@@ -394,28 +417,22 @@ def cmd_apply(c, a, book, items, ledger):
             print(f"{it.sug['id']}: already {ledger.get(it.uid)['status']}; skipped")
             continue
         # re-cut with the edits made so far in this run
-        cur = P.Book.__new__(P.Book)
-        cur.root, cur.files, cur.texts, cur.pages, cur.by_key, cur.warnings = book.root, files, texts, [], {}, []
-        for rel in files:
-            ps, _ = P.cut_file(rel, texts[rel])
-            cur.pages.extend(ps)
-        for i, p in enumerate(cur.pages):
-            p.index = i
-            cur.by_key[p.key] = p
+        cur = P.Book(book.root, files, fmt, texts=texts)
         it.state = classify(it, cur)
         if it.state not in ("clean", "moved"):
             print(f"{it.sug['id']}: {it.state}; not applied (see `show {it.sug['id']}`)")
             continue
         p_before = cur.by_key[it.key]
         rel, new_text = apply_to_text(it, cur)
-        problem = marker_check(rel, texts[rel], new_text)
+        problem = (page_file_check(rel, texts[rel], new_text, renderer) if fmt == "page-files"
+                   else marker_check(rel, texts[rel], new_text))
         if problem and not a.force:
             print(f"{it.sug['id']}: refused: {problem} (use --force if that is intended)")
             continue
         texts[rel] = new_text
         changed.add(rel)
         applied += 1
-        after = {p.key: p for p in P.cut_file(rel, new_text)[0]}
+        after = {p.key: p for p in P.cut(rel, new_text, fmt)[0]}
         hash_after = after[it.key].hash if it.key in after else None
         what = []
         if "proposed" in it.sug:

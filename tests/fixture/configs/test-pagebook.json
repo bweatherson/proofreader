@@ -1,0 +1,10 @@
+{
+ "title": "A Test Page Book",
+ "author": "Nobody",
+ "book": "../pagebook",
+ "textFormat": "page-files",
+ "text": {"glob": "pages/p*.txt", "sort": "page-label"},
+ "renderer": "render.py",
+ "volumes": [{"id": "v1", "label": "", "pdf": "scan.pdf", "scan": "scans/test.pdf"}],
+ "ledger": "review/applied.json"
+}

@@ -1,0 +1,5 @@
+page: vii
+scan: 7
+---
+@p
+A front-matter page.

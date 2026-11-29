@@ -25,8 +25,12 @@ Standard library only.
 """
 
 import argparse
+import glob
+import html
+import importlib.util
 import json
 import os
+import re
 import shutil
 import sys
 
@@ -70,12 +74,71 @@ def find(c, rel):
     return os.path.join(c["_root"], rel)
 
 
+ROMAN = dict(zip("ivxlcdm", (1, 5, 10, 50, 100, 500, 1000)))
+
+
+def roman(r):
+    n = 0
+    for a, b in zip(r, r[1:] + " "):
+        v = ROMAN[a]
+        n += -v if b != " " and ROMAN.get(b, 0) > v else v
+    return n
+
+
+def label_key(label):
+    """Book order of a page label: roman front matter first, then arabic."""
+    if label.isdigit():
+        return (1, int(label))
+    if label and all(ch in ROMAN for ch in label.lower()):
+        return (0, roman(label.lower()))
+    return (2, 0)
+
+
+def text_format(c):
+    return c.get("textFormat", "quarto")
+
+
 def text_files(c):
     t = c.get("text", {"quarto": "_quarto.yml"})
     if isinstance(t, list):
         return t
+    if "glob" in t:
+        root = c["_root"]
+        files = sorted(os.path.relpath(f, root) for f in glob.glob(os.path.join(root, t["glob"])))
+        files = [f for f in files if f not in set(t.get("exclude", ()))]
+        if t.get("sort") == "page-label":
+            def k(rel):
+                with open(os.path.join(root, rel), encoding="utf-8") as f:
+                    lab = P.page_file_label(f.read().replace("\r\n", "\n")) or ""
+                return label_key(lab) + (rel,)
+            files.sort(key=k)
+        return files
     return P.quarto_chapters(c["_root"], t.get("quarto", "_quarto.yml"),
                              t.get("pattern"), t.get("exclude", ()))
+
+
+def load_book(c):
+    return P.Book(c["_root"], text_files(c), text_format(c))
+
+
+SCAN_LINE = re.compile(r"^scan:[ \t]*(\d+)[ \t]*$", re.M)
+
+
+def load_renderer(c):
+    """The book's own renderer for page files: a Python file defining
+    read_page(path) -> (meta, blocks) and page_html(meta, blocks) -> str, and
+    optionally CSS (a string). Ramsey's edition/tools/build.py is one."""
+    r = c.get("renderer")
+    if not r:
+        return None
+    path = find(c, r)
+    spec = importlib.util.spec_from_file_location("book_renderer", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    for name in ("read_page", "page_html"):
+        if not hasattr(mod, name):
+            sys.exit(f"{r}: the renderer has no {name}()")
+    return mod
 
 
 def page_map(c, book):
@@ -86,6 +149,19 @@ def page_map(c, book):
         with open(find(c, c["pagemap"]), encoding="utf-8") as f:
             explicit = json.load(f)
     out, missing = {}, []
+    if text_format(c) == "page-files":
+        # each page file names its own scan page: "scan: 74" is PDF page 74
+        vol = c.get("pageVolume", c["volumes"][0]["id"])
+        off = c.get("scanOffset", 0)
+        for p in book.pages:
+            m = SCAN_LINE.search(book.texts[p.file].split("\n---\n", 1)[0])
+            if p.key in explicit:
+                out[p.key] = explicit[p.key]
+            elif m:
+                out[p.key] = {"volume": vol, "pdfPage": int(m.group(1)) + off}
+            else:
+                missing.append(p.key)
+        return out, missing
     rules = [(v["markerPrefix"], v["id"]) for v in c["volumes"]
              if "markerPrefix" in v and "pdfOffset" in v]
     for p in book.pages:
@@ -114,13 +190,31 @@ def write_if_changed(path, text):
         with open(path, encoding="utf-8") as f:
             if f.read() == text:
                 return False
+    os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path + ".tmp", "w", encoding="utf-8") as f:
         f.write(text)
     os.replace(path + ".tmp", path)
     return True
 
 
-def project_json(c, files, pages):
+def render_pages(renderer, root, files, outdir):
+    """Write each page file's HTML to outdir/<its path>.html, wrapped in
+    <div class="tr">. A page that fails to parse gets an error message
+    instead, so the proofreader still sees its source."""
+    n, bad = 0, []
+    for rel in files:
+        try:
+            meta, blocks = renderer.read_page(os.path.join(root, rel))
+            body = renderer.page_html(meta, blocks)
+        except Exception as e:  # report and carry on: one bad page must not stop the export
+            bad.append((rel, str(e)))
+            body = '<pre class="render-error">This page could not be rendered: %s</pre>' % html.escape(str(e))
+        if write_if_changed(os.path.join(outdir, rel + ".html"), '<div class="tr">' + body + "</div>\n"):
+            n += 1
+    return n, bad
+
+
+def project_json(c, files, pages, css=False):
     vols = []
     for v in c["volumes"]:
         d = {"id": v["id"], "label": v.get("label", ""), "scan": v["scan"]}
@@ -137,11 +231,14 @@ def project_json(c, files, pages):
         "text": files,
         "pages": pages,
     }
-    if c.get("styles"):
+    if c.get("styles") or css:
         project["styles"] = "styles.css"
     if c.get("guide"):
         project["guide"] = "guide.md"
     project["scanCrop"] = c.get("scanCrop", "largest-image")
+    if text_format(c) == "page-files":
+        project["textFormat"] = "page-files"
+        project["rendered"] = "rendered"
     # Not read by the app yet; kept so the app can pick them up later.
     for k in ("mathjax",):
         if k in c:
@@ -163,7 +260,10 @@ def main():
     root = c["_root"]
 
     files = text_files(c)
-    book = P.Book(root, files)
+    book = P.Book(root, files, text_format(c))
+    renderer = load_renderer(c) if text_format(c) == "page-files" else None
+    if text_format(c) == "page-files" and renderer is None:
+        print("  warning: page-files book with no \"renderer\"; the app will show the raw text only")
     pages, missing = page_map(c, book)
     problems = list(book.warnings)
     if missing:
@@ -187,6 +287,11 @@ def main():
 
     changed = sum(copy_if_changed(os.path.join(root, rel), os.path.join(dest, rel)) for rel in files)
     print(f"text: {changed} of {len(files)} files updated")
+    if renderer is not None:
+        n, bad = render_pages(renderer, root, files, os.path.join(dest, "rendered"))
+        print(f"rendered: {n} of {len(files)} pages updated" + (f"; {len(bad)} failed" if bad else ""))
+        for rel, err in bad:
+            print(f"  warning: {rel}: {err}")
 
     if not a.text_only:
         for v in c["volumes"]:
@@ -200,6 +305,8 @@ def main():
                 print(f"copied {v['scan']}")
         if c.get("styles"):
             copy_if_changed(find(c, c["styles"]), os.path.join(dest, "styles.css"))
+        elif renderer is not None and hasattr(renderer, "CSS"):
+            write_if_changed(os.path.join(dest, "styles.css"), renderer.CSS.lstrip())
         if c.get("guide"):
             g = find(c, c["guide"])
             if os.path.exists(g):
@@ -208,7 +315,7 @@ def main():
                 print(f"  warning: guide {c['guide']} not found")
 
     name = c["title"] + ".proofproject"
-    if write_if_changed(os.path.join(dest, name), project_json(c, files, pages)):
+    if write_if_changed(os.path.join(dest, name), project_json(c, files, pages, css=renderer is not None and hasattr(renderer, "CSS"))):
         print(f"wrote {name} ({len(pages)} pages in the page map)")
 
 

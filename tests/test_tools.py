@@ -175,5 +175,63 @@ class Apply(unittest.TestCase):
         self.assertEqual(rows["tbp7"], "unchecked")
 
 
+PCONFIG = os.path.join(FIX, "configs", "test-pagebook.json")
+
+
+class PageFiles(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.book = os.path.join(self.tmp, "pagebook")
+        shutil.copytree(os.path.join(FIX, "pagebook"), self.book)
+        self.proj = os.path.join(self.tmp, "proj")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def test_pages_and_export(self):
+        files = ["pages/p0vii.txt", "pages/p001.txt", "pages/p002.txt"]
+        b = P.Book(self.book, files, "page-files")
+        self.assertEqual([(p.key, p.label) for p in b.pages], [("p0vii", "vii"), ("p001", "1"), ("p002", "2")])
+        p = b.by_key["p001"]
+        self.assertEqual(p.hash, P.fingerprint(b.texts[p.file], ""))
+        with open(os.path.join(FIX, "expected-pagefiles.json"), encoding="utf-8") as f:
+            want = json.load(f)
+        self.assertEqual({p.key: {"label": p.label, "file": p.file, "hash": p.hash, "notes": []}
+                          for p in b.pages}, want)
+        out = run(os.path.join(TOOLS, "proofproject.py"), PCONFIG, self.proj, "--book", self.book)
+        self.assertIn("rendered: 3 of 3", out)
+        with open(os.path.join(self.proj, "A Test Page Book.proofproject"), encoding="utf-8") as f:
+            pj = json.load(f)
+        self.assertEqual(pj["textFormat"], "page-files")
+        self.assertEqual(pj["rendered"], "rendered")
+        self.assertEqual(pj["text"], files)                      # roman front matter first
+        self.assertEqual(pj["pages"]["p001"], {"volume": "v1", "pdfPage": 12})
+        self.assertEqual(pj["styles"], "styles.css")             # the renderer's CSS
+        with open(os.path.join(self.proj, "rendered", "pages", "p001.txt.html"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), '<div class="tr"><p>The first page, with &lt;i&gt;italic&lt;/i&gt;.</p><p>A footnote.</p></div>\n')
+
+    def test_apply(self):
+        run(os.path.join(TOOLS, "proofproject.py"), PCONFIG, self.proj, "--book", self.book)
+        b = P.Book(self.book, ["pages/p001.txt", "pages/p002.txt"], "page-files")
+        def sug(id, key, f):
+            p = b.by_key[key]
+            src = b.texts[p.file]
+            return {"id": id, "key": key, "label": p.label, "file": p.file, "status": "open", "at": "x",
+                    "comment": "", "hash": p.hash, "original": src, "proposed": f(src)}
+        with open(os.path.join(self.proj, "reviews", "ed.json"), "w", encoding="utf-8") as f:
+            json.dump({"format": "proofreader-review", "version": 1, "reviewer": "Ed", "pages": {}, "suggestions": [
+                sug("aaaa0001", "p001", lambda s: s.replace("first page", "First Page")),
+                sug("aaaa0002", "p002", lambda s: s.replace("scan: 13", "scan: 14")),
+                sug("aaaa0003", "p002", lambda s: s.replace("@p indent", "@q")),
+            ]}, f)
+        out = run(os.path.join(TOOLS, "apply_reviews.py"), PCONFIG, self.proj, "--book", self.book,
+                  "apply", "aaaa0001", "aaaa0002", "aaaa0003", "--write")
+        self.assertIn("applied aaaa0001 (clean)", out)
+        self.assertIn("aaaa0002: refused", out)                 # header changed
+        self.assertIn("aaaa0003: refused", out)                 # renderer rejects @q
+        with open(os.path.join(self.book, "pages", "p001.txt"), encoding="utf-8") as f:
+            self.assertIn("The First Page", f.read())
+
+
 if __name__ == "__main__":
     unittest.main()

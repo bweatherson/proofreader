@@ -47,6 +47,7 @@ reviews/<name>.json    one review file per proofreader (below)
 | `pages` | | Explicit page id → `{volume, pdfPage}` (1-based). Checked before the volume rules |
 | `styles`, `guide`, `reviews` | | Paths; `reviews` defaults to `reviews` |
 | `scanCrop` | | `"largest-image"` (default) shows only the page's largest embedded image, dropping library stamps and watermarks; anything else shows the whole PDF page |
+| `textFormat`, `rendered` | | `"quarto"` (default) or `"page-files"`; for page files, the folder of ready-made HTML (below) |
 | `mathjax` | | Written by `proofproject.py` for books that need extra MathJax packages. **Not yet read by the app.** |
 
 Paths may be absolute. Unknown keys are ignored.
@@ -72,6 +73,20 @@ How a file is cut into pages (`Book.swift`, `tools/pages.py`):
 3. **Pages.** A page runs from its cut to the next cut; the first page starts at the body's start (so it carries the chapter heading); the last ends at the body's end.
 4. **Footnotes.** Each definition, from its `[^label]:` to the next definition or the end of the file, belongs to the first page whose text contains `[^label]`. If none does, it goes to the page whose key is a prefix of `label + "n"` (the `v1p6n1` convention), with a warning.
 5. **Offsets.** The app counts in UTF-16 units and Python in code points; the substrings are the same. Line endings are normalised to `\n` before cutting.
+
+### Page files (`"textFormat": "page-files"`)
+
+For books whose text is one file per printed page in a format of their own (the Ramsey edition's `pages/pNNN.txt`). The project file then has
+
+```json
+ "textFormat": "page-files",
+ "rendered": "rendered",
+```
+
+- Each text file is exactly one page. Its **key** is the file name without its extension (`p051`). Its **label** is the value of the first line matching `^page:[ \t]*(\S+)[ \t]*$` in the header, the part of the file before the first `\n---\n`; failing that, the key.
+- The page's **source** is the whole file (line endings normalised to `\n`). It has no notes; the fingerprint is `fingerprint(source, "")`.
+- The rendered view is a ready-made HTML fragment at `<rendered>/<text path>.html` (for `edition/pages/p051.txt`, `rendered/edition/pages/p051.txt.html`), written by `proofproject.py` using the book's own renderer. The app shows it as is; it does not run pandoc.
+- The scan location comes from the project's `pages` map as usual. `proofproject.py` fills it from each file's `scan:` line.
 
 ### Fingerprint
 

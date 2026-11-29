@@ -10,6 +10,14 @@ heading goes with its first page. A page's footnotes are the definitions whose
 references fall on it. Where a page break falls inside a pipe table, the whole
 table goes with the page that holds most of its rows.
 
+Two text formats are supported, named by the project file's "textFormat":
+
+- "quarto" (the default): Markdown chapter files cut at their page markers.
+- "page-files": one file per printed page (the Ramsey edition's pages/pNNN.txt).
+  The page's key is the file name without its extension; its label is the
+  `page:` line of the header (the lines before the first `---` line), or the
+  key if there is none. The whole file is the page's source; it has no notes.
+
 Standard library only.
 """
 
@@ -122,17 +130,44 @@ def cut_file(rel, s):
     return pages, warnings
 
 
+PAGE_LINE = re.compile(r"^page:[ \t]*(\S+)[ \t]*$", re.M)
+
+
+def page_file_label(s):
+    """The `page:` value in a page file's header, or None."""
+    head = s.split("\n---\n", 1)[0] if "\n---\n" in s else ""
+    m = PAGE_LINE.search(head)
+    return m.group(1) if m else None
+
+
+def cut_page_file(rel, s):
+    """A page file is one page: the whole file, with no notes."""
+    key = os.path.splitext(os.path.basename(rel))[0]
+    label = page_file_label(s)
+    warnings = [] if label else [f"{rel}: no 'page:' line in the header"]
+    p = Page(key, label or key, rel, "", 0, len(s))
+    p.hash = fingerprint(s, "")
+    return [p], warnings
+
+
+def cut(rel, s, fmt="quarto"):
+    return cut_page_file(rel, s) if fmt == "page-files" else cut_file(rel, s)
+
+
 class Book:
     """All the text files of a book, cut into pages."""
 
-    def __init__(self, root, files):
-        self.root, self.files = root, list(files)
+    def __init__(self, root, files, fmt="quarto", texts=None):
+        self.root, self.files, self.format = root, list(files), fmt
         self.texts, self.pages, self.by_key, self.warnings = {}, [], {}, []
         for rel in self.files:
-            with open(os.path.join(root, rel), encoding="utf-8", newline="") as f:
-                s = f.read().replace("\r\n", "\n")
+            if texts is not None and rel in texts:
+                s = texts[rel]
+            else:
+                with open(os.path.join(root, rel), encoding="utf-8", newline="") as f:
+                    s = f.read().replace("\r\n", "\n")
             self.texts[rel] = s
-            pages, w = cut_file(rel, s)
+            pages, w = cut(rel, s, fmt)
             self.pages.extend(pages)
             self.warnings.extend(w)
         for i, p in enumerate(self.pages):
