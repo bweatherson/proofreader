@@ -233,5 +233,33 @@ class PageFiles(unittest.TestCase):
             self.assertIn("The First Page", f.read())
 
 
+APP_BIN = os.environ.get("PROOFREADER_BIN") or os.path.join(
+    ROOT, "app", "build", "Proofreader.app", "Contents", "MacOS", "Proofreader")
+
+
+@unittest.skipUnless(sys.platform == "darwin" and os.access(APP_BIN, os.X_OK),
+                     "needs the built app (app/build.sh) on a Mac, or PROOFREADER_BIN")
+class SwiftAgreesWithPython(unittest.TestCase):
+    """Book.swift must cut pages and fingerprint them exactly as tools/pages.py
+    does (docs/formats.md). Runs the app's --dump-pages on both fixtures."""
+
+    def check(self, config, expected):
+        with tempfile.TemporaryDirectory() as d:
+            run(os.path.join(TOOLS, "proofproject.py"), config, d)
+            proj = next(os.path.join(d, f) for f in os.listdir(d) if f.endswith(".proofproject"))
+            r = subprocess.run([APP_BIN, "--dump-pages", proj], capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stderr)
+        got = [tuple(l.split("\t")) for l in r.stdout.splitlines() if l.strip()]
+        with open(os.path.join(FIX, expected), encoding="utf-8") as f:
+            want = [(k, v["label"], v["hash"]) for k, v in json.load(f).items()]
+        self.assertEqual(got, want)
+
+    def test_quarto_fixture(self):
+        self.check(CONFIG, "expected-pages.json")
+
+    def test_page_files_fixture(self):
+        self.check(PCONFIG, "expected-pagefiles.json")
+
+
 if __name__ == "__main__":
     unittest.main()
