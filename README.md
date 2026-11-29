@@ -15,7 +15,7 @@ Written for the Quarto editions of Keynes's *A Treatise on Money* and *A Treatis
 | `tools/apply_reviews.py` | Reads every proofreader's suggestions, checks each against the current text, applies the ones you accept, and keeps a ledger. Also writes a per-page record of what has been checked. |
 | `tools/pages.py` | The page cutting and fingerprints the tools share with the app. |
 | `docs/formats.md` | The project, review and ledger file formats, and the page-cutting and fingerprint rules. Read this before changing `Book.swift` or `tools/pages.py`. |
-| `examples/` | Configs for the two Keynes books. |
+| `examples/` | Configs for the two Keynes books and the Ramsey edition. |
 | `tests/` | `python3 -I -m unittest discover -s tests` |
 
 ## Building the app
@@ -69,6 +69,6 @@ The project folder holds the full scan PDFs. Share it only privately, with the p
 
 - The app does not read the project's `mathjax` setting yet. *Probability* needs it, for `\text{\textit{…}}`.
 - The app does not read the ledger, so a proofreader still sees their own applied suggestions as open. The page itself shows "changed since checked".
-- Books whose text isn't Markdown with `.pagenum` markers (the Ramsey page files) need a page-files mode in the app.
+- Page-files books (the Ramsey edition): the tools support them (`examples/foundations-of-mathematics.json`), but the app does not yet. See `docs/page-files-mode.md`.
 - There is no Swift test yet that checks `Book.swift` against `tests/fixture/expected-pages.json`. The Python side matches the app on real review data from *Money*, but nothing automatic checks it.
 - No licence has been chosen yet.
