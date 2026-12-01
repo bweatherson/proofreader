@@ -7,7 +7,7 @@ For the agent working on `app/`. The Python side is done and tested (`tools/`, `
 ## What the exporter already does
 
 ```bash
-python3 -I -B tools/proofproject.py examples/foundations-of-mathematics.json ~/Desktop/ramsey-proof
+python3 -I -B tools/proofproject.py examples/foundations-of-mathematics.json "$HOME/University of Michigan Dropbox/Brian Weatherson/page-proofs/ramsey-proof"
 ```
 
 This makes a normal project folder, tested on the real book (292 pages), with:
@@ -50,7 +50,7 @@ F(<i>x</i>, <i>y</i>) is | <i>ϕx</i> . <i>ϕy</i> : ⊃ : … | : .
 ## How to check it
 
 - **Fingerprints.** `tests/fixture/pagebook/pages/*.txt` with `tests/fixture/expected-pagefiles.json`, and the Quarto fixture `tests/fixture/book` with `tests/fixture/expected-pages.json`. The app must produce exactly these keys, labels and hashes. The simplest automatic check: a hidden command-line flag, say `Proofreader --dump-pages <project file>`, that prints `key<TAB>label<TAB>hash` for each page and exits, plus a Python test that runs it when the app has been built. Neither exists yet; adding the flag is worth doing now, while both formats are fresh.
-- **The real book.** Export as above, open `~/Desktop/ramsey-proof/*.proofproject`, and look at p. 51 (aligned formula tables), p. 218 (tables), p. 225 (the scan offset changes after p. 222, so the scan should show printed p. 225), and pp. 6–7 (ruled truth tables). Mark a page correct, suggest an edit to one, then run
-  `python3 -I -B tools/apply_reviews.py examples/foundations-of-mathematics.json ~/Desktop/ramsey-proof list`
+- **The real book.** Export as above, open `~/University of Michigan Dropbox/Brian Weatherson/page-proofs/ramsey-proof/*.proofproject`, and look at p. 51 (aligned formula tables), p. 218 (tables), p. 225 (the scan offset changes after p. 222, so the scan should show printed p. 225), and pp. 6–7 (ruled truth tables). Mark a page correct, suggest an edit to one, then run
+  `python3 -I -B tools/apply_reviews.py examples/foundations-of-mathematics.json "$HOME/University of Michigan Dropbox/Brian Weatherson/page-proofs/ramsey-proof" list`
   to see that the tools read what the app wrote. (Don't `apply --write` against the real Ramsey folder without Brian's say-so: another agent is working there.)
 - **Money still works.** Open the *Money* project as before. Its pages should show no "changed since checked" that wasn't there before.

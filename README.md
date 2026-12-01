@@ -14,6 +14,9 @@ Written for the Quarto editions of Keynes's *A Treatise on Money* and *A Treatis
 | `tools/proofproject.py` | Makes or refreshes a project folder from a book and a small JSON config. |
 | `tools/apply_reviews.py` | Reads every proofreader's suggestions, checks each against the current text, applies the ones you accept, and keeps a ledger. Also writes a per-page record of what has been checked. |
 | `tools/pages.py` | The page cutting and fingerprints the tools share with the app. |
+| `docs/guide-from-scans.md` | How to get a scanned book ready for editing: scans, page maps, OCR, cross-copy diff, agent correction, notation, checks, provenance; and which model for which step. |
+| `docs/guide-from-gutenberg.md` | How to turn a Project Gutenberg text into a structured Quarto book (headings, cross-references, index, page numbers), with a way to estimate the effort first. |
+| `tools/pg_triage.py` | Counts what drives that effort in a Gutenberg text (and its HTML) and gives a rough tier. |
 | `docs/formats.md` | The project, review and ledger file formats, and the page-cutting and fingerprint rules. Read this before changing `Book.swift` or `tools/pages.py`. |
 | `examples/` | Configs for the two Keynes books and the Ramsey edition. |
 | `tests/` | `python3 -I -B -m unittest discover -s tests`. On a Mac with the app built, this also checks that the app and `tools/pages.py` give the same pages and fingerprints. |
